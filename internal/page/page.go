@@ -3,7 +3,11 @@ package page
 
 // Count returns how many pages of the given size are needed for total entries.
 func Count(total, size int) int {
-	return total / size
+	pages := total / size
+	if total%size != 0 {
+		pages++
+	}
+	return pages
 }
 
 // Slice returns the entries on page n, counted from 1. It returns nil when there
