@@ -17,6 +17,17 @@ func TestCount(t *testing.T) {
 	}
 }
 
+func TestCountIncludesPartialLastPage(t *testing.T) {
+	for _, tc := range []struct{ total, size, want int }{
+		{23, 20, 2},
+		{3, 20, 1},
+	} {
+		if got := Count(tc.total, tc.size); got != tc.want {
+			t.Errorf("Count(%d, %d) = %d, want %d", tc.total, tc.size, got, tc.want)
+		}
+	}
+}
+
 func TestSlice(t *testing.T) {
 	entries := []string{"a", "b", "c", "d"}
 	if got, want := Slice(entries, 2, 2), []string{"c", "d"}; !slices.Equal(got, want) {
