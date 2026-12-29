@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bufio"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -13,7 +14,16 @@ var header = []string{"sku", "name", "quantity"}
 
 // ReadCSV reads a stock list with the columns sku, name and quantity.
 func ReadCSV(r io.Reader) (*Inventory, error) {
-	cr := csv.NewReader(r)
+	const byteOrderMark = "\xef\xbb\xbf"
+
+	br := bufio.NewReader(r)
+	if prefix, err := br.Peek(len(byteOrderMark)); err == nil && string(prefix) == byteOrderMark {
+		if _, err := br.Discard(len(byteOrderMark)); err != nil {
+			return nil, fmt.Errorf("discard byte order mark: %w", err)
+		}
+	}
+
+	cr := csv.NewReader(br)
 	cr.FieldsPerRecord = len(header)
 
 	first, err := cr.Read()

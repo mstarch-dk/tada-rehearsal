@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -70,4 +71,57 @@ func TestReadCSVRejectsWrongHeader(t *testing.T) {
 	if _, err := ReadCSV(strings.NewReader("name,sku,quantity\n")); err == nil {
 		t.Error("ReadCSV() accepted a wrong header")
 	}
+}
+
+func TestReadCSVWithByteOrderMark(t *testing.T) {
+	const list = "sku,name,quantity\nB-200,Bolt M8,3\nN-100,Nut M8,0\n"
+	want, err := ReadCSV(strings.NewReader(list))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadCSV(strings.NewReader("\ufeff" + list))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ReadCSV() with byte order mark = %#v, want %#v", got, want)
+	}
+}
+
+func TestReadCSVWithByteOrderMarkRejectsWrongHeader(t *testing.T) {
+	if _, err := ReadCSV(strings.NewReader("\ufeffname,sku,quantity\n")); err == nil {
+		t.Error("ReadCSV() accepted a wrong header after a byte order mark")
+	}
+}
+
+func TestReadCSVByteOrderMarkElsewhere(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{name: "quoted first header field", input: "\"\ufeffsku\",name,quantity\n"},
+		{name: "later header field", input: "sku,\ufeffname,quantity\n"},
+		{name: "repeated leading byte order mark", input: "\ufeff\ufeffsku,name,quantity\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := ReadCSV(strings.NewReader(tt.input)); err == nil {
+				t.Error("ReadCSV() accepted a byte order mark outside the input prefix")
+			}
+		})
+	}
+
+	t.Run("item data", func(t *testing.T) {
+		inv, err := ReadCSV(strings.NewReader("sku,name,quantity\n\ufeffB-200,Bolt \ufeffM8,3\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		item, ok := inv.items["\ufeffB-200"]
+		if !ok {
+			t.Fatal("ReadCSV() did not preserve the byte order mark in the SKU")
+		}
+		if item.Name != "Bolt \ufeffM8" {
+			t.Errorf("item name = %q, want %q", item.Name, "Bolt \ufeffM8")
+		}
+	})
 }
