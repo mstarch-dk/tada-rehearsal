@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 var header = []string{"sku", "name", "quantity"}
@@ -43,7 +44,7 @@ func ReadCSV(r io.Reader) (*Inventory, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read item: %w", err)
 		}
-		quantity, err := strconv.Atoi(record[2])
+		quantity, err := strconv.Atoi(strings.TrimSpace(record[2]))
 		if err != nil {
 			return nil, fmt.Errorf("item %q: quantity: %w", record[0], err)
 		}

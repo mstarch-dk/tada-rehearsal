@@ -67,6 +67,51 @@ func TestReadCSV(t *testing.T) {
 	}
 }
 
+func TestReadCSVQuantitySpaces(t *testing.T) {
+	valid := []struct {
+		name   string
+		record string
+		want   Item
+	}{
+		{name: "leading space", record: "A-1,Bolt, 3\n", want: Item{SKU: "A-1", Name: "Bolt", Quantity: 3}},
+		{name: "trailing space", record: "A-1,Bolt,3 \n", want: Item{SKU: "A-1", Name: "Bolt", Quantity: 3}},
+		{name: "spaces on both sides", record: "A-1,Bolt, 3 \n", want: Item{SKU: "A-1", Name: "Bolt", Quantity: 3}},
+		{name: "SKU and name unchanged", record: " A-1 , Bolt , 3 \n", want: Item{SKU: " A-1 ", Name: " Bolt ", Quantity: 3}},
+	}
+	for _, tt := range valid {
+		t.Run(tt.name, func(t *testing.T) {
+			inv, err := ReadCSV(strings.NewReader("sku,name,quantity\n" + tt.record))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, ok := inv.items[tt.want.SKU]
+			if !ok {
+				t.Fatalf("ReadCSV() did not preserve SKU %q", tt.want.SKU)
+			}
+			if got != tt.want {
+				t.Errorf("ReadCSV() item = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+
+	invalid := []struct {
+		name     string
+		quantity string
+	}{
+		{name: "not a number", quantity: "3 pieces"},
+		{name: "empty", quantity: ""},
+		{name: "spaces only", quantity: "   "},
+	}
+	for _, tt := range invalid {
+		t.Run(tt.name, func(t *testing.T) {
+			input := "sku,name,quantity\nA-1,Bolt," + tt.quantity + "\n"
+			if _, err := ReadCSV(strings.NewReader(input)); err == nil {
+				t.Errorf("ReadCSV() accepted quantity %q", tt.quantity)
+			}
+		})
+	}
+}
+
 func TestReadCSVRejectsWrongHeader(t *testing.T) {
 	if _, err := ReadCSV(strings.NewReader("name,sku,quantity\n")); err == nil {
 		t.Error("ReadCSV() accepted a wrong header")
